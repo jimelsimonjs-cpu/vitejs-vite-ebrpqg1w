@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Clip → Recipe (Whisper + OCR + Macros)</title>
+    <style>
+      :root {
+        --bg: #f6f7fb;
+        --card: #fff;
+        --ink: #1b1f23;
+        --muted: #637381;
+        --line: #e6e6ef;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial,
+          sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      header {
+        position: sticky;
+        top: 0;
+        background: var(--card);
+        border-bottom: 1px solid var(--line);
+        padding: 12px 16px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        z-index: 5;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+      }
+      header .actions {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+      }
+      main {
+        max-width: 1100px;
+        margin: 18px auto 80px;
+        padding: 0 16px;
+        display: grid;
+        gap: 16px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .card h2 {
+        margin: 0 0 8px;
+        font-size: 15px;
+      }
+      .row {
+        display: grid;
+        gap: 12px;
+      }
+      @media (min-width: 1100px) {
+        .row.two {
+          grid-template-columns: 1fr 1fr;
+        }
+        .row.three {
+          grid-template-columns: 1fr 1fr 1fr;
+        }
+      }
+      label {
+        font-size: 12px;
+        color: var(--muted);
+        display: block;
+        margin-bottom: 6px;
+      }
+      input[type='text'],
+      input[type='number'],
+      textarea,
+      select {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        font-size: 14px;
+        background: #fff;
+      }
+      textarea {
+        min-height: 120px;
+        resize: vertical;
+      }
+      .pillbar {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      button {
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: #fff;
+        padding: 9px 12px;
+        border-radius: 999px;
+        font-size: 14px;
+      }
+      button.primary {
+        background: #111;
+        color: #fff;
+        border-color: #111;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .rowline {
+        display: grid;
+        grid-template-columns: 120px 1fr auto;
+        gap: 8px;
+        align-items: center;
+      }
+      .mini {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .ghost {
+        color: var(--muted);
+      }
+      .sep {
+        height: 1px;
+        background: var(--line);
+        margin: 10px 0;
+      }
+      .recipe {
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+        padding: 10px;
+      }
+      .recipes {
+        display: grid;
+        gap: 10px;
+      }
+      .recipe-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+        align-items: center;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .chip {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px 8px;
+        font-size: 12px;
+        background: #fff;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 8px 6px;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+      }
+      th {
+        font-weight: 600;
+        color: #222;
+      }
+      .right {
+        text-align: right;
+      }
+      .totals {
+        font-weight: 700;
+      }
+      .code {
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        background: #f3f3f7;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 2px 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Clip → Recipe</h1>
+      <div class="actions">
+        <button id="btn-export-all" title="Export all recipes">Export</button>
+        <button id="btn-import" title="Import recipes JSON">Import</button>
+        <input id="import-file" type="file" accept="application/json" hidden />
+      </div>
+    </header>
+
+    <main>
+      <!-- New Recipe / Saved -->
+      <section class="row two card">
+        <div>
+          <h2>New Recipe</h2>
+          <div class="row">
+            <div class="row two">
+              <div>
+                <label>Title</label>
+                <input
+                  id="title"
+                  type="text"
+                  placeholder="e.g., Chicken Fried Rice"
+                />
+              </div>
+              <div>
+                <label>Servings</label>
+                <input id="servings" type="number" min="1" value="2" />
+              </div>
+            </div>
+
+            <div class="row two">
+              <div>
+                <label>Video URL (optional)</label>
+                <input id="videoUrl" type="text" placeholder="https://…" />
+                <div class="hint">
+                  Reference only. Use Transcribe / OCR to grab text.
+                </div>
+              </div>
+              <div>
+                <label>Timestamp helper</label>
+                <div class="pillbar">
+                  <button id="btn-add-ts">Insert timestamp</button>
+                  <span class="hint">Shortcut ⌘/Ctrl+J</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label>Transcript / Notes</label>
+              <textarea
+                id="transcript"
+                placeholder="Paste transcript, captions, or your notes."
+              ></textarea>
+              <div class="pillbar" style="margin-top: 6px">
+                <button id="btn-extract">
+                  Auto-extract Ingredients & Steps
+                </button>
+                <span class="hint"
+                  >Detects quantities (1 cup, 200 g) and verbs (chop, sauté…).
+                  Edit after extracting.</span
+                >
+              </div>
+            </div>
+
+            <div class="row two">
+              <div>
+                <label>Ingredients</label>
+                <div id="ingredients" class="list"></div>
+                <div class="pillbar" style="margin-top: 6px">
+                  <button id="btn-add-ingredient">Add ingredient</button>
+                </div>
+                <div class="hint">
+                  Examples: <span class="code">150 g | chicken breast</span>,
+                  <span class="code">1 cup | rice cooked</span>,
+                  <span class="code">2 tbsp | olive oil</span>,
+                  <span class="code">1 egg | whole egg</span>.
+                </div>
+              </div>
+              <div>
+                <label>Steps</label>
+                <div id="steps" class="list"></div>
+                <div class="pillbar" style="margin-top: 6px">
+                  <button id="btn-add-step">Add step</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="sep"></div>
+            <div class="pillbar">
+              <button id="btn-save" class="primary">Save Recipe</button>
+              <button id="btn-preview">Preview</button>
+              <button id="btn-copy-md">Copy as Markdown</button>
+              <button id="btn-clear">Clear Form</button>
+              <span id="save-status" class="mini"></span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2>Saved Recipes</h2>
+          <div id="recipes" class="recipes"></div>
+        </div>
+      </section>
+
+      <!-- Macro Calculator -->
+      <section class="card">
+        <h2>Macro Calculator</h2>
+
+        <div class="row three">
+          <div>
+            <label>Servings for Calculator</label>
+            <input id="mc-servings" type="number" min="1" value="2" />
+          </div>
+          <div>
+            <label>Include items without qty?</label>
+            <select id="mc-include-noqty">
+              <option value="no" selected>No</option>
+              <option value="yes">Yes</option>
+            </select>
+          </div>
+          <div style="align-self: end">
+            <button id="btn-calc" class="primary">Calculate</button>
+            <button id="btn-calc-clear">Clear Table</button>
+          </div>
+        </div>
+
+        <div class="row three" style="margin-top: 8px">
+          <div>
+            <label>My Target Protein (g/day)</label>
+            <input id="tgt-p" type="number" value="140" />
+          </div>
+          <div>
+            <label>My Target Carbs (g/day)</label>
+            <input id="tgt-c" type="number" value="160" />
+          </div>
+          <div>
+            <label>My Target Fat (g/day)</label>
+            <input id="tgt-f" type="number" value="70" />
+          </div>
+        </div>
+
+        <div class="pillbar" style="margin: 6px 0">
+          <button id="btn-save-targets">Save Targets</button>
+          <button id="btn-auto-fit" class="primary">
+            Scale recipe to my target
+          </button>
+          <button id="btn-scale-servings">
+            Scale Ingredients to N Servings
+          </button>
+          <span id="tgt-status" class="mini"></span>
+        </div>
+
+        <div id="mc-results" class="row">
+          <div class="mini">
+            Click <b>Calculate</b> after you add ingredient quantities.
+          </div>
+        </div>
+      </section>
+
+      <!-- Transcribe -->
+      <section class="card">
+        <h2>Transcribe Video/Audio</h2>
+        <p class="hint">
+          Whisper via Transformers.js. First time downloads model; later is
+          cached in the browser.
+        </p>
+        <div class="pillbar" style="margin-bottom: 8px">
+          <input id="file-audio" type="file" accept="audio/*,video/*" />
+          <button id="btn-transcribe" class="primary">Transcribe File</button>
+          <button id="btn-mic">Record Mic</button>
+          <span id="tx-status" class="mini"></span>
+        </div>
+        <div class="hint">
+          Result text goes into <b>Transcript / Notes</b>, then use
+          <b>Auto-extract</b>.
+        </div>
+      </section>
+
+      <!-- OCR -->
+      <section class="card">
+        <h2>Photo → Text (OCR)</h2>
+        <p class="hint">
+          Drop a screenshot/photo (e.g., TikTok/IG captions). Uses Tesseract.js.
+        </p>
+        <div class="pillbar">
+          <input id="file-ocr" type="file" accept="image/*" />
+          <button id="btn-ocr" class="primary">Extract Text</button>
+          <span id="ocr-status" class="mini"></span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Quick Tips</h2>
+        <ul class="mini">
+          <li>
+            Music-only videos: use OCR from screenshots or type quick notes.
+          </li>
+          <li>Weigh in grams; match <b>raw vs cooked</b> in your entries.</li>
+          <li>
+            Use <b>Scale Ingredients</b> to match family size; then recalc
+            macros.
+          </li>
+          <li>
+            Use <b>Export</b> to back up your recipes JSON; <b>Import</b> to
+            restore.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <!-- OCR (UMD build) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+    <!-- App + Whisper via Transformers.js -->
+    <script type="module">
+      import { pipeline } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@3.0.0';
+
+      const $ = (s) => document.querySelector(s);
+      const $$ = (s) => Array.from(document.querySelectorAll(s));
+      function el(tag, props = {}, children = []) {
+        const n = document.createElement(tag);
+        Object.entries(props).forEach(([k, v]) => {
+          if (k === 'class') n.className = v;
+          else if (k.startsWith('on') && typeof v === 'function')
+            n.addEventListener(k.slice(2), v);
+          else n.setAttribute(k, v);
+        });
+        children.forEach((c) => n.append(c));
+        return n;
+      }
+      function showStatus(msg, cls = '') {
+        const el = $('#save-status');
+        el.className = 'mini ' + cls;
+        el.textContent = msg;
+        setTimeout(() => {
+          el.textContent = '';
+          el.className = 'mini';
+        }, 1600);
+      }
+      function tsNow() {
+        const e = Math.floor(performance.now() / 1000);
+        const mm = String(Math.floor(e / 60)).padStart(2, '0');
+        const ss = String(e % 60).padStart(2, '0');
+        return `[${mm}:${ss}]`;
+      }
+
+      /* Storage */
+      const Store = {
+        key: 'clip_recipe_v1',
+        all() {
+          try {
+            return JSON.parse(localStorage.getItem(this.key)) || [];
+          } catch {
+            return [];
+          }
+        },
+        save(list) {
+          localStorage.setItem(this.key, JSON.stringify(list));
+        },
+        add(item) {
+          const l = this.all();
+          l.unshift(item);
+          this.save(l);
+        },
+        remove(id) {
+          this.save(this.all().filter((r) => r.id !== id));
+        },
+        update(id, p) {
+          const l = this.all().map((r) => (r.id === id ? { ...r, ...p } : r));
+          this.save(l);
+        },
+      };
+      const Targets = {
+        key: 'clip_recipe_targets_v1',
+        get() {
+          try {
+            return (
+              JSON.parse(localStorage.getItem(this.key)) || {
+                p: 140,
+                c: 160,
+                f: 70,
+              }
+            );
+          } catch {
+            return { p: 140, c: 160, f: 70 };
+          }
+        },
+        set(t) {
+          localStorage.setItem(this.key, JSON.stringify(t));
+        },
+      };
+
+      /* Editor UI */
+      function addIngredientRow(value = '') {
+        const row = el('div', { class: 'rowline' });
+        const qty = el('input', {
+          type: 'text',
+          placeholder: 'e.g., 1 cup / 200 g',
+          value: value.split('|')[0]?.trim() || '',
+        });
+        const item = el('input', {
+          type: 'text',
+          placeholder: 'ingredient name',
+          value: value.split('|')[1]?.trim() || '',
+        });
+        const del = el('button', {}, [document.createTextNode('✕')]);
+        del.addEventListener('click', () => row.remove());
+        row.append(qty, item, del);
+        $('#ingredients').append(row);
+      }
+      function addStepRow(value = '') {
+        const row = el('div', { class: 'rowline' });
+        const ts = el('input', {
+          type: 'text',
+          placeholder: '[mm:ss]',
+          value: value.match(/\[\d{2}:\d{2}\]/)?.[0] || '',
+        });
+        const step = el('input', {
+          type: 'text',
+          placeholder: 'Do something…',
+          value: value.replace(/\[\d{2}:\d{2}\]\s*/, ''),
+        });
+        const del = el('button', {}, [document.createTextNode('✕')]);
+        del.addEventListener('click', () => row.remove());
+        row.append(ts, step, del);
+        $('#steps').append(row);
+      }
+      function clearForm() {
+        $('#title').value = '';
+        $('#servings').value = 2;
+        $('#videoUrl').value = '';
+        $('#transcript').value = '';
+        $('#ingredients').innerHTML = '';
+        $('#steps').innerHTML = '';
+        addIngredientRow();
+        addStepRow();
+      }
+      function gatherForm() {
+        const ingredients = $$('#ingredients .rowline')
+          .map((r) => ({
+            qty: r.children[0].value.trim(),
+            name: r.children[1].value.trim(),
+          }))
+          .filter((x) => x.qty || x.name);
+        const steps = $$('#steps .rowline')
+          .map((r) => ({
+            ts: r.children[0].value.trim(),
+            text: r.children[1].value.trim(),
+          }))
+          .filter((x) => x.ts || x.text);
+        return {
+          id: crypto.randomUUID(),
+          title: $('#title').value.trim(),
+          servings: Number($('#servings').value || 0),
+          videoUrl: $('#videoUrl').value.trim(),
+          transcript: $('#transcript').value.trim(),
+          ingredients,
+          steps,
+        };
+      }
+      function toMarkdown(r) {
+        let md = `# ${r.title || 'Untitled recipe'}\n\n`;
+        if (r.videoUrl) md += `Video: ${r.videoUrl}\n\n`;
+        if (r.servings) md += `Servings: ${r.servings}\n\n`;
+        md += '## Ingredients\n';
+        (r.ingredients || []).forEach(
+          (it) => (md += `- ${[it.qty, it.name].filter(Boolean).join(' | ')}\n`)
+        );
+        md += '\n## Steps\n';
+        (r.steps || []).forEach(
+          (s, i) => (md += `${i + 1}. ${s.ts ? s.ts + ' ' : ''}${s.text}\n`)
+        );
+        return md;
+      }
+      function renderSaved() {
+        const list = Store.all(),
+          root = $('#recipes');
+        root.innerHTML = '';
+        if (!list.length) {
+          root.append(
+            el('div', { class: 'ghost' }, [
+              document.createTextNode(
+                'No recipes yet. Save one to see it here.'
+              ),
+            ])
+          );
+          return;
+        }
+        list.forEach((rec) => {
+          const row = el('div', { class: 'recipe' });
+          const top = el('div', { class: 'recipe-row' }, [
+            el('div', {}, [
+              el('div', {}, [document.createTextNode(rec.title || 'Untitled')]),
+              el('div', { class: 'mini' }, [
+                document.createTextNode(
+                  (rec.servings ? `Servings: ${rec.servings} • ` : '') +
+                    new Date(rec.createdAt).toLocaleString()
+                ),
+                rec.videoUrl
+                  ? el('span', {}, [
+                      document.createTextNode(' • '),
+                      el('a', { href: rec.videoUrl, target: '_blank' }, [
+                        document.createTextNode('Video'),
+                      ]),
+                    ])
+                  : '',
+              ]),
+            ]),
+            el('div', { class: 'pillbar' }, [
+              el(
+                'button',
+                {
+                  onClick: () => navigator.clipboard.writeText(toMarkdown(rec)),
+                },
+                [document.createTextNode('Copy MD')]
+              ),
+              el(
+                'button',
+                {
+                  onClick: () => {
+                    const md = toMarkdown(rec);
+                    const blob = new Blob([md], { type: 'text/markdown' });
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = (rec.title || 'recipe') + '.md';
+                    a.click();
+                  },
+                },
+                [document.createTextNode('Download')]
+              ),
+              el(
+                'button',
+                {
+                  onClick: () => {
+                    if (!confirm('Delete this recipe?')) return;
+                    Store.remove(rec.id);
+                    renderSaved();
+                  },
+                },
+                [document.createTextNode('Delete')]
+              ),
+            ]),
+          ]);
+          row.append(top);
+          root.append(row);
+        });
+      }
+
+      /* Auto-extract */
+      const UNIT_RX =
+        /(?:cup|cups|tbsp|tsp|teaspoon|tablespoon|g|gram|grams|kg|ml|l|oz|ounce|ounces|lb|pound|pounds|pinch|clove|cloves|stick|sticks|can|cans|packet|packets|slice|slices|egg|eggs)\b/i;
+      const QTY_RX = /(^|\s)(?:\d+\/\d+|\d+(?:\.\d+)?|\d+\s?\d\/\d)(?=\s|$)/;
+      const VERB_RX =
+        /^(?:add|stir|mix|whisk|fold|sauté|saute|sear|boil|simmer|bake|roast|grill|air[- ]?fry|fry|toast|blend|pulse|marinate|season|chop|dice|mince|slice|peel|crush|press|pour|drizzle|heat|preheat|reduce|deglaze|scramble|steam|rest|serve|garnish)\b/i;
+      const TS_RX = /\[(\d{1,2}:\d{2})\]/;
+      function extractFromTranscript(txt) {
+        const lines = txt
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const ingredients = [],
+          steps = [];
+        for (const line of lines) {
+          if (/^\[?\d{1,2}:\d{2}\]?/.test(line) || VERB_RX.test(line)) {
+            const m = line.match(TS_RX);
+            steps.push({
+              ts: m ? `[${m[1]}]` : '',
+              text: line.replace(TS_RX, '').trim(),
+            });
+          } else if (QTY_RX.test(line) && UNIT_RX.test(line)) {
+            const qtyPart = line.split(/\s+(?=[a-zA-Z])/)[0];
+            const namePart = line.slice(qtyPart.length).trim();
+            ingredients.push({ qty: qtyPart, name: namePart });
+          } else if (
+            /salt|pepper|oil|sauce|soy|vinegar|garlic|onion|ginger|butter|flour|sugar/i.test(
+              line
+            )
+          ) {
+            ingredients.push({ qty: '', name: line });
+          }
+        }
+        return { ingredients, steps };
+      }
+
+      /* Macro DB + math */
+      const NDB = {
+        'chicken breast': { per: '100g', kcal: 165, p: 31, c: 0, f: 3.6 },
+        'ground turkey 93%': { per: '100g', kcal: 173, p: 23, c: 0, f: 8.7 },
+        salmon: { per: '100g', kcal: 208, p: 20, c: 0, f: 13 },
+        'egg white': { per: '100g', kcal: 52, p: 11, c: 1, f: 0 },
+        'whole egg': {
+          per: '1unit',
+          unitGrams: 50,
+          kcal: 70,
+          p: 6,
+          c: 0.4,
+          f: 5,
+        },
+        'greek yogurt 2%': { per: '100g', kcal: 73, p: 10, c: 4, f: 2 },
+        'rice cooked': { per: '100g', kcal: 130, p: 2.4, c: 28, f: 0.3 },
+        'rice dry': { per: '100g', kcal: 360, p: 7, c: 80, f: 0.6 },
+        'sweet potato': { per: '100g', kcal: 86, p: 1.6, c: 20, f: 0.1 },
+        'bread slice': {
+          per: '1unit',
+          unitGrams: 30,
+          kcal: 80,
+          p: 3,
+          c: 14,
+          f: 1,
+        },
+        'olive oil': {
+          per: '1tbsp',
+          unitGrams: 14,
+          kcal: 119,
+          p: 0,
+          c: 0,
+          f: 14,
+        },
+        'sesame oil': {
+          per: '1tbsp',
+          unitGrams: 14,
+          kcal: 120,
+          p: 0,
+          c: 0,
+          f: 14,
+        },
+        avocado: { per: '100g', kcal: 160, p: 2, c: 9, f: 15 },
+        'peanut butter': {
+          per: '16g',
+          unitGrams: 16,
+          kcal: 95,
+          p: 4,
+          c: 4,
+          f: 8,
+        },
+        cheddar: { per: '100g', kcal: 403, p: 25, c: 1.3, f: 33 },
+        broccoli: { per: '100g', kcal: 35, p: 2.4, c: 7, f: 0.4 },
+        asparagus: { per: '100g', kcal: 20, p: 2.2, c: 3.9, f: 0.1 },
+        'mixed vegetables': { per: '100g', kcal: 72, p: 3, c: 12, f: 0.4 },
+        'soy sauce': { per: '10g', unitGrams: 10, kcal: 6, p: 1, c: 1, f: 0 },
+      };
+      const CUP_MAP = {
+        'rice cooked': 158,
+        'mixed vegetables': 160,
+        broccoli: 91,
+        asparagus: 134,
+        'sweet potato': 200,
+        'greek yogurt 2%': 245,
+        'peanut butter': 258,
+      };
+      const UNIT_TO_G = {
+        g: 1,
+        gram: 1,
+        grams: 1,
+        kg: 1000,
+        oz: 28.3495,
+        ounce: 28.3495,
+        ounces: 28.3495,
+        lb: 453.592,
+        pound: 453.592,
+        pounds: 453.592,
+        tbsp: 14,
+        tablespoon: 14,
+        tsp: 5,
+        teaspoon: 5,
+        teaspoons: 5,
+      };
+
+      function normalizeName(name) {
+        const s = name
+          .toLowerCase()
+          .trim()
+          .replace(/\(.*?\)/g, '')
+          .replace(
+            /boneless|skinless|cooked|raw|grilled|baked|roasted|diced|chopped|slice[s]?/g,
+            ''
+          )
+          .replace(/\s+/g, ' ')
+          .trim();
+        const cands = [
+          s,
+          s.replace(/breast|thighs?|fillet|filet/g, ''),
+          s.replace(/chicken$/, 'chicken breast'),
+          s.replace(/^egg$/, 'whole egg'),
+          s.replace(/^eggs?$/, 'whole egg'),
+          s.replace(/^egg whites?$/, 'egg white'),
+          s.replace(/^rice$/, 'rice cooked'),
+          s.replace(/^bread$/, 'bread slice'),
+        ]
+          .map((x) => x.trim())
+          .filter(Boolean);
+        for (const c of cands) {
+          if (NDB[c]) return c;
+        }
+        for (const k of Object.keys(NDB)) {
+          if (s.includes(k)) return k;
+        }
+        return null;
+      }
+      function parseQty(q) {
+        if (!q) return null;
+        q = q.toLowerCase().trim();
+        let num = null,
+          tail = q;
+        const m = q.match(/^\s*(\d+)\s+(\d)\/(\d)/);
+        if (m) {
+          num = +m[1] + +m[2] / +m[3];
+          tail = q.replace(m[0], '').trim();
+        } else {
+          const f = q.match(/^\s*(\d)\/(\d)/);
+          if (f) {
+            num = +f[1] / +f[2];
+            tail = q.replace(f[0], '').trim();
+          } else {
+            const p = q.match(/^\s*([\d.]+)/);
+            if (p) {
+              num = +p[1];
+              tail = q.replace(p[0], '').trim();
+            }
+          }
+        }
+        let unit = null;
+        if (/\bkg\b/.test(q)) unit = 'kg';
+        else if (/\b(g|gram|grams)\b/.test(q)) unit = 'g';
+        else if (/\b(oz|ounce|ounces)\b/.test(q)) unit = 'oz';
+        else if (/\b(lb|pound|pounds)\b/.test(q)) unit = 'lb';
+        else if (/\b(tbsp|tablespoon)\b/.test(q)) unit = 'tbsp';
+        else if (/\b(tsp|teaspoon|teaspoons)\b/.test(q)) unit = 'tsp';
+        else if (/\b(cup|cups)\b/.test(q)) unit = 'cup';
+        else if (/\b(slice|slices)\b/.test(q)) unit = 'unit';
+        else if (/\b(egg|eggs)\b/.test(q)) unit = 'unit';
+        return { amount: num, unit };
+      }
+      function qtyToEff(q, db, norm) {
+        if (!q || !db) return null;
+        if (db.per === '1unit' && db.unitGrams) {
+          if (q.unit === 'unit' || q.unit == null) {
+            return {
+              grams: (q.amount ?? 1) * db.unitGrams,
+              units: q.amount ?? 1,
+              perType: 'unit',
+            };
+          }
+          if (q.unit && UNIT_TO_G[q.unit])
+            return {
+              grams: (q.amount ?? 0) * UNIT_TO_G[q.unit],
+              units: ((q.amount ?? 0) * UNIT_TO_G[q.unit]) / db.unitGrams,
+              perType: 'unit',
+            };
+        }
+        if (db.per === '1tbsp' && db.unitGrams) {
+          if (q.unit === 'tbsp')
+            return { grams: (q.amount ?? 0) * db.unitGrams, perType: 'tbsp' };
+          if (q.unit && UNIT_TO_G[q.unit])
+            return { grams: (q.amount ?? 0) * UNIT_TO_G[q.unit], perType: 'g' };
+        }
+        if (db.per === '16g' && db.unitGrams) {
+          if (q.unit && UNIT_TO_G[q.unit])
+            return { grams: (q.amount ?? 0) * UNIT_TO_G[q.unit], perType: 'g' };
+        }
+        if (q.unit === 'cup') {
+          const g = CUP_MAP[norm || ''];
+          if (g) return { grams: (q.amount ?? 0) * g, perType: 'cup' };
+        }
+        if (q.unit && UNIT_TO_G[q.unit])
+          return { grams: (q.amount ?? 0) * UNIT_TO_G[q.unit], perType: 'g' };
+        if (db.unitGrams) {
+          const u = q.amount ?? 1;
+          return { grams: u * db.unitGrams, units: u, perType: 'unit' };
+        }
+        if (q.amount != null) return { grams: q.amount, perType: 'g' };
+        return null;
+      }
+      function scaleMacros(db, eff) {
+        let base = 100;
+        if (db.per === '1unit' && db.unitGrams) base = db.unitGrams;
+        if (db.per === '1tbsp' && db.unitGrams) base = db.unitGrams;
+        if (db.per === '16g' && db.unitGrams) base = db.unitGrams;
+        const grams =
+          eff.grams || (db.unitGrams ? eff.units * db.unitGrams : 0);
+        const f = grams / base;
+        return {
+          grams,
+          kcal: db.kcal * f,
+          p: db.p * f,
+          c: db.c * f,
+          f: db.f * f,
+        };
+      }
+      function renderMacroResults(rows, tot, per) {
+        const root = $('#mc-results');
+        root.innerHTML = '';
+        if (!rows.length) {
+          root.append(
+            el('div', { class: 'mini' }, [
+              document.createTextNode(
+                'Nothing calculated—add ingredient quantities like “150 g chicken breast” or “1 cup rice cooked”.'
+              ),
+            ])
+          );
+          return;
+        }
+        const table = el('table', {}, []),
+          thead = el('thead', {}, [
+            el('tr', {}, [
+              el('th', {}, [document.createTextNode('Ingredient')]),
+              el('th', {}, [document.createTextNode('Qty (→ g)')]),
+              el('th', {}, [document.createTextNode('Protein')]),
+              el('th', {}, [document.createTextNode('Carbs')]),
+              el('th', {}, [document.createTextNode('Fat')]),
+              el('th', {}, [document.createTextNode('Calories')]),
+            ]),
+          ]),
+          tbody = el('tbody', {}, []);
+        rows.forEach((r) =>
+          tbody.append(
+            el('tr', {}, [
+              el('td', {}, [document.createTextNode(r.label)]),
+              el('td', {}, [document.createTextNode(r.qtyDisp)]),
+              el('td', { class: 'right' }, [
+                document.createTextNode(r.p.toFixed(1)),
+              ]),
+              el('td', { class: 'right' }, [
+                document.createTextNode(r.c.toFixed(1)),
+              ]),
+              el('td', { class: 'right' }, [
+                document.createTextNode(r.f.toFixed(1)),
+              ]),
+              el('td', { class: 'right' }, [
+                document.createTextNode(Math.round(r.kcal)),
+              ]),
+            ])
+          )
+        );
+        tbody.append(
+          el('tr', {}, [
+            el('td', { class: 'totals' }, [
+              document.createTextNode('TOTAL (recipe)'),
+            ]),
+            el('td', { class: 'totals' }, [document.createTextNode('—')]),
+            el('td', { class: 'right totals' }, [
+              document.createTextNode(tot.p.toFixed(1)),
+            ]),
+            el('td', { class: 'right totals' }, [
+              document.createTextNode(tot.c.toFixed(1)),
+            ]),
+            el('td', { class: 'right totals' }, [
+              document.createTextNode(tot.f.toFixed(1)),
+            ]),
+            el('td', { class: 'right totals' }, [
+              document.createTextNode(Math.round(tot.kcal)),
+            ]),
+          ])
+        );
+        tbody.append(
+          el('tr', {}, [
+            el('td', { class: 'totals' }, [
+              document.createTextNode('PER SERVING'),
+            ]),
+            el('td', { class: 'totals' }, [
+              document.createTextNode(`${per.servings} servings`),
+            ]),
+            el('td', { class: 'right totals' }, [
+              document.createTextNode(per.p.toFixed(1)),
+            ]),
+            el('td', { class: 'right totals' }, [
+              document.createTextNode(per.c.toFixed(1)),
+            ]),
+            el('td', { class: 'right totals' }, [
+              document.createTextNode(per.f.toFixed(1)),
+            ]),
+            el('td', { class: 'right totals' }, [
+              document.createTextNode(Math.round(per.kcal)),
+            ]),
+          ])
+        );
+        table.append(thead, tbody);
+        root.append(table);
+        const badge = el(
+          'div',
+          { class: 'pillbar', style: 'margin-top:8px;' },
+          [
+            el('span', { class: 'chip' }, [
+              document.createTextNode(
+                `Recipe: ${Math.round(tot.kcal)} kcal • P ${tot.p.toFixed(
+                  0
+                )} / C ${tot.c.toFixed(0)} / F ${tot.f.toFixed(0)}`
+              ),
+            ]),
+            el('span', { class: 'chip' }, [
+              document.createTextNode(
+                `Per serving: ${Math.round(per.kcal)} kcal • P ${per.p.toFixed(
+                  0
+                )} / C ${per.c.toFixed(0)} / F ${per.f.toFixed(0)}`
+              ),
+            ]),
+          ]
+        );
+        root.append(badge);
+        const t = Targets.get();
+        const s = Number($('#mc-servings').value || 1);
+        const targetPS = { p: t.p / s, c: t.c / s, f: t.f / s };
+        const gapP = per.p - targetPS.p,
+          gapC = per.c - targetPS.c,
+          gapF = per.f - targetPS.f;
+        root.append(
+          el('div', { class: 'pillbar', style: 'margin-top:6px;' }, [
+            el('span', { class: 'chip' }, [
+              document.createTextNode(
+                `Gap per serving: P ${gapP >= 0 ? '+' : ''}${gapP.toFixed(
+                  1
+                )}g | C ${gapC >= 0 ? '+' : ''}${gapC.toFixed(1)}g | F ${
+                  gapF >= 0 ? '+' : ''
+                }${gapF.toFixed(1)}g`
+              ),
+            ]),
+          ])
+        );
+        const tip = suggestAdjustments(per, targetPS);
+        const tipDiv = document.createElement('div');
+        tipDiv.className = 'hint';
+        tipDiv.style.marginTop = '6px';
+        tipDiv.textContent = 'Macro-fit suggestions: ' + tip;
+        root.append(tipDiv);
+      }
+      function suggestAdjustments(per, tgt) {
+        const PperG = 31 / 100,
+          CperG = 28 / 100,
+          FperG = 1;
+        let dP = tgt.p - per.p,
+          dC = tgt.c - per.c,
+          dF = tgt.f - per.f;
+        const arr = [];
+        if (Math.abs(dP) > 1)
+          arr.push(
+            `${dP > 0 ? 'add' : 'remove'} ${Math.abs(
+              Math.round(dP / PperG)
+            )} g chicken`
+          );
+        if (Math.abs(dC) > 1)
+          arr.push(
+            `${dC > 0 ? 'add' : 'remove'} ${Math.abs(
+              Math.round(dC / CperG)
+            )} g cooked rice`
+          );
+        if (Math.abs(dF) > 1)
+          arr.push(
+            `${dF > 0 ? 'add' : 'remove'} ${Math.abs(
+              Math.round(dF / FperG)
+            )} g oil`
+          );
+        return arr.length ? arr.join(' • ') : 'Already very close to target.';
+      }
+
+      /* Buttons + form */
+      $('#btn-add-ingredient').addEventListener('click', () =>
+        addIngredientRow()
+      );
+      $('#btn-add-step').addEventListener('click', () => addStepRow());
+      $('#btn-add-ts').addEventListener('click', () => {
+        const stamp = tsNow();
+        const cur = document.activeElement;
+        if (cur && (cur.tagName === 'INPUT' || cur.tagName === 'TEXTAREA')) {
+          const start = cur.selectionStart || 0;
+          const val = cur.value;
+          cur.value =
+            val.slice(0, start) +
+            (val && start > 0 && /\S/.test(val[start - 1]) ? ' ' : '') +
+            stamp +
+            ' ' +
+            val.slice(start);
+          cur.dispatchEvent(new Event('input', { bubbles: true }));
+        } else {
+          addStepRow(stamp + ' ');
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+          e.preventDefault();
+          $('#btn-add-ts').click();
+        }
+      });
+
+      $('#btn-extract').addEventListener('click', () => {
+        const txt = $('#transcript').value.trim();
+        if (!txt) return showStatus('Paste transcript/notes first', '');
+        const { ingredients, steps } = extractFromTranscript(txt);
+        $('#ingredients').innerHTML = '';
+        (ingredients.length ? ingredients : [{ qty: '', name: '' }]).forEach(
+          (it) => addIngredientRow(`${it.qty}|${it.name}`)
+        );
+        $('#steps').innerHTML = '';
+        (steps.length ? steps : [{ ts: '', text: '' }]).forEach((s) =>
+          addStepRow(`${s.ts} ${s.text}`.trim())
+        );
+        showStatus('Extracted from transcript', '');
+      });
+
+      $('#btn-save').addEventListener('click', () => {
+        const rec = gatherForm();
+        const payload = { ...rec, createdAt: Date.now() };
+        Store.add(payload);
+        renderSaved();
+        showStatus('Saved', '');
+      });
+      $('#btn-preview').addEventListener('click', () => {
+        const md = toMarkdown(gatherForm());
+        const w = window.open('', '_blank');
+        w.document.write(
+          `<pre style="white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas">${md.replace(
+            /[<>&]/g,
+            (m) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[m])
+          )}</pre>`
+        );
+        w.document.close();
+      });
+      $('#btn-copy-md').addEventListener('click', () => {
+        navigator.clipboard.writeText(toMarkdown(gatherForm()));
+        showStatus('Markdown copied', '');
+      });
+      $('#btn-clear').addEventListener('click', () => clearForm());
+
+      $('#btn-export-all').addEventListener('click', () => {
+        const data = JSON.stringify(Store.all(), null, 2);
+        const blob = new Blob([data], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'recipes.json';
+        a.click();
+      });
+      $('#btn-import').addEventListener('click', () =>
+        $('#import-file').click()
+      );
+      $('#import-file').addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+          const text = await f.text();
+          const arr = JSON.parse(text);
+          if (!Array.isArray(arr)) throw new Error('Invalid');
+          localStorage.setItem(Store.key, JSON.stringify(arr));
+          renderSaved();
+          showStatus('Imported', '');
+        } catch {
+          showStatus('Import failed', '');
+        }
+      });
+
+      /* Targets + serving scale */
+      function loadTargets() {
+        const t = Targets.get();
+        $('#tgt-p').value = t.p;
+        $('#tgt-c').value = t.c;
+        $('#tgt-f').value = t.f;
+      }
+      $('#btn-save-targets').addEventListener('click', () => {
+        Targets.set({
+          p: +($('#tgt-p').value || 0),
+          c: +($('#tgt-c').value || 0),
+          f: +($('#tgt-f').value || 0),
+        });
+        $('#tgt-status').textContent = 'Saved';
+        setTimeout(() => ($('#tgt-status').textContent = ''), 1200);
+      });
+      function scaleQtyString(q, f) {
+        if (!q) return q;
+        const u = q.toLowerCase();
+        let num = null,
+          tail = q;
+        const m = u.match(/^\s*(\d+)\s+(\d)\/(\d)/);
+        if (m) {
+          num = +m[1] + +m[2] / +m[3];
+          tail = u.replace(m[0], '').trim();
+        } else {
+          const fr = u.match(/^\s*(\d)\/(\d)/);
+          if (fr) {
+            num = +fr[1] / +fr[2];
+            tail = u.replace(fr[0], '').trim();
+          } else {
+            const p = u.match(/^\s*([\d.]+)/);
+            if (p) {
+              num = +p[1];
+              tail = u.replace(p[0], '').trim();
+            }
+          }
+        }
+        if (num == null) return q;
+        const n = (Math.round(num * f * 100) / 100).toString();
+        return `${n} ${tail}`.trim();
+      }
+      $('#btn-scale-servings').addEventListener('click', () => {
+        const n = Number(
+          prompt(
+            'Scale to how many total servings?',
+            $('#mc-servings').value || 2
+          )
+        );
+        if (!n || n < 1) return;
+        const current = Number($('#mc-servings').value || 1);
+        const factor = n / current;
+        $$('#ingredients .rowline').forEach((r) => {
+          const input = r.children[0];
+          input.value = scaleQtyString(input.value, factor);
+        });
+        $('#mc-servings').value = n;
+        showStatus(`Scaled to ${n} servings`, '');
+      });
+
+      /* Calculate */
+      function calcAndRender() {
+        const rec = {
+          ingredients: $$('#ingredients .rowline').map((r) => ({
+            qty: r.children[0].value.trim(),
+            name: r.children[1].value.trim(),
+          })),
+        };
+        const includeNoQty = $('#mc-include-noqty').value === 'yes';
+        let servings = Number(
+          $('#mc-servings').value || $('#servings').value || 1
+        );
+        if (servings < 1) servings = 1;
+        const rows = [];
+        const tot = { p: 0, c: 0, f: 0, kcal: 0 };
+        (rec.ingredients || []).forEach((it) => {
+          const qtyStr = (it.qty || '').trim(),
+            nameStr = (it.name || '').trim();
+          if (!qtyStr && !includeNoQty) return;
+          const norm = normalizeName(nameStr);
+          const db = norm ? NDB[norm] : null;
+          if (!db) {
+            if (qtyStr)
+              rows.push({
+                label: `${nameStr} (unknown)`,
+                qtyDisp: qtyStr,
+                p: 0,
+                c: 0,
+                f: 0,
+                kcal: 0,
+              });
+            return;
+          }
+          const parsed = parseQty(qtyStr || '1');
+          const eff = qtyToEff(parsed, db, norm);
+          if (!eff) return;
+          const s = scaleMacros(db, eff);
+          tot.p += s.p;
+          tot.c += s.c;
+          tot.f += s.f;
+          tot.kcal += s.kcal;
+          const qtyDisp =
+            eff.perType === 'unit'
+              ? `${parsed?.amount ?? 1} unit (${Math.round(s.grams)} g)`
+              : eff.perType === 'cup'
+              ? `${parsed?.amount ?? 1} cup (${Math.round(s.grams)} g)`
+              : `${Math.round(s.grams)} g`;
+          rows.push({
+            label: nameStr || norm,
+            qtyDisp,
+            p: s.p,
+            c: s.c,
+            f: s.f,
+            kcal: s.kcal,
+          });
+        });
+        const per = {
+          servings,
+          p: tot.p / servings,
+          c: tot.c / servings,
+          f: tot.f / servings,
+          kcal: tot.kcal / servings,
+        };
+        renderMacroResults(rows, tot, per);
+      }
+      $('#btn-calc').addEventListener('click', calcAndRender);
+      $('#btn-calc-clear').addEventListener(
+        'click',
+        () => ($('#mc-results').innerHTML = '<div class="mini">Cleared.</div>')
+      );
+
+      /* Auto-fit to targets */
+      const DENSITY = {
+        protein: { name: 'chicken breast', p_per_g: 31 / 100 },
+        carbs: { name: 'rice cooked', c_per_g: 28 / 100 },
+        fat: { name: 'olive oil', f_per_g: 1 },
+      };
+      function findOrCreateIngredientRow(targetName) {
+        const rows = $$('#ingredients .rowline');
+        for (const r of rows) {
+          const name = r.children[1].value.trim();
+          if (normalizeName(name) === targetName) return r;
+        }
+        addIngredientRow(`| ${targetName}`);
+        return $$('#ingredients .rowline').at(-1);
+      }
+      function getGramsFromRow(row, ndKey) {
+        const qtyStr = row.children[0].value.trim();
+        const parsed = parseQty(qtyStr || '');
+        const db = NDB[ndKey];
+        const eff = qtyToEff(parsed, db, ndKey);
+        return eff?.grams ?? 0;
+      }
+      function setGramsToRow(row, grams) {
+        grams = Math.max(0, Math.round(grams));
+        row.children[0].value = grams ? `${grams} g` : '';
+      }
+      function autoFitToTargets() {
+        const rec = {
+          ingredients: $$('#ingredients .rowline').map((r) => ({
+            qty: r.children[0].value.trim(),
+            name: r.children[1].value.trim(),
+          })),
+        };
+        const t = Targets.get();
+        const servings = Math.max(
+          1,
+          Number($('#mc-servings').value || $('#servings').value || 1)
+        );
+
+        const totals = { p: 0, c: 0, f: 0, kcal: 0 };
+        for (const it of rec.ingredients) {
+          const norm = normalizeName(it.name || '');
+          const db = norm ? NDB[norm] : null;
+          if (!db) continue;
+          const parsed = parseQty(it.qty || '' || '');
+          const eff = qtyToEff(parsed, db, norm);
+          if (!eff) continue;
+          const s = scaleMacros(db, eff);
+          totals.p += s.p;
+          totals.c += s.c;
+          totals.f += s.f;
+          totals.kcal += s.kcal;
+        }
+
+        const per = {
+          p: totals.p / servings,
+          c: totals.c / servings,
+          f: totals.f / servings,
+        };
+        const targetPer = {
+          p: t.p / servings,
+          c: t.c / servings,
+          f: t.f / servings,
+        };
+        let gap = {
+          p: (targetPer.p - per.p) * servings,
+          c: (targetPer.c - per.c) * servings,
+          f: (targetPer.f - per.f) * servings,
+        };
+
+        if (Math.abs(gap.p) > 0.5) {
+          const row = findOrCreateIngredientRow(DENSITY.protein.name);
+          const current = getGramsFromRow(row, DENSITY.protein.name);
+          const deltaGrams = gap.p / DENSITY.protein.p_per_g;
+          setGramsToRow(row, current + deltaGrams);
+        }
+        if (Math.abs(gap.c) > 0.5) {
+          const row = findOrCreateIngredientRow(DENSITY.carbs.name);
+          const current = getGramsFromRow(row, DENSITY.carbs.name);
+          const deltaGrams = gap.c / DENSITY.carbs.c_per_g;
+          setGramsToRow(row, current + deltaGrams);
+        }
+        if (Math.abs(gap.f) > 0.5) {
+          const row = findOrCreateIngredientRow(DENSITY.fat.name);
+          const current = getGramsFromRow(row, DENSITY.fat.name);
+          const deltaGrams = gap.f / DENSITY.fat.f_per_g;
+          setGramsToRow(row, current + deltaGrams);
+        }
+
+        showStatus('Adjusted ingredients toward your target');
+        calcAndRender();
+      }
+      $('#btn-auto-fit').addEventListener('click', autoFitToTargets);
+
+      /* Whisper via Transformers.js */
+      let transcriber = null,
+        loading = false,
+        micOn = false,
+        mediaRecorder = null,
+        micChunks = [];
+      async function ensureModel() {
+        if (transcriber || loading) return;
+        loading = true;
+        $('#tx-status').textContent = 'Downloading Whisper tiny.en model…';
+        transcriber = await pipeline(
+          'automatic-speech-recognition',
+          'Xenova/whisper-tiny.en',
+          {
+            progress_callback: (e) => {
+              if (e?.status) $('#tx-status').textContent = e.status;
+            },
+          }
+        );
+        $('#tx-status').textContent = 'Model ready';
+      }
+      $('#btn-transcribe').addEventListener('click', async () => {
+        const f = $('#file-audio').files?.[0];
+        if (!f) {
+          $('#tx-status').textContent = 'Choose a file first';
+          return;
+        }
+        try {
+          await ensureModel();
+          $('#tx-status').textContent = 'Transcribing…';
+          const res = await transcriber(f, {
+            chunk_length_s: 30,
+            stride_length_s: 5,
+          });
+          $('#transcript').value = res.text || '';
+          $('#tx-status').textContent = 'Done';
+        } catch (e) {
+          console.error(e);
+          $('#tx-status').textContent = 'Error';
+        }
+      });
+      $('#btn-mic').addEventListener('click', async () => {
+        try {
+          if (!micOn) {
+            await ensureModel();
+            const stream = await navigator.mediaDevices.getUserMedia({
+              audio: true,
+            });
+            mediaRecorder = new MediaRecorder(stream, {
+              mimeType: 'audio/webm',
+            });
+            micChunks = [];
+            mediaRecorder.ondataavailable = (e) =>
+              e.data && micChunks.push(e.data);
+            mediaRecorder.onstop = async () => {
+              $('#tx-status').textContent = 'Processing mic audio…';
+              const blob = new Blob(micChunks, { type: 'audio/webm' });
+              const res = await transcriber(blob, {
+                chunk_length_s: 30,
+                stride_length_s: 5,
+              });
+              $('#transcript').value =
+                ($('#transcript').value ? $('#transcript').value + '\n' : '') +
+                (res.text || '');
+              $('#tx-status').textContent = 'Done';
+              stream.getTracks().forEach((t) => t.stop());
+            };
+            mediaRecorder.start();
+            micOn = true;
+            $('#btn-mic').textContent = 'Stop Mic';
+            $('#tx-status').textContent = 'Recording…';
+          } else {
+            mediaRecorder.stop();
+            micOn = false;
+            $('#btn-mic').textContent = 'Record Mic';
+          }
+        } catch (e) {
+          console.error(e);
+          $('#tx-status').textContent = 'Mic error';
+        }
+      });
+
+      /* OCR */
+      $('#btn-ocr').addEventListener('click', async () => {
+        const f = $('#file-ocr').files?.[0];
+        if (!f) {
+          $('#ocr-status').textContent = 'Choose an image first';
+          return;
+        }
+        try {
+          $('#ocr-status').textContent = 'Recognizing…';
+          const { data } = await Tesseract.recognize(f, 'eng', {
+            tessedit_pageseg_mode: 6,
+          });
+          const t = $('#transcript');
+          t.value = (t.value ? t.value + '\n' : '') + (data?.text || '');
+          $('#ocr-status').textContent = 'Done';
+        } catch (e) {
+          console.error(e);
+          $('#ocr-status').textContent = 'OCR failed';
+        }
+      });
+
+      /* Boot */
+      window.addEventListener('load', () => {
+        clearForm();
+        renderSaved();
+        loadTargets();
+      });
+    </script>
+  </body>
+</html>
